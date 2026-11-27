@@ -72,6 +72,20 @@ h2,h3,p { margin:0 }
 .filters [aria-pressed=true] { background:var(--accent); color:white; border-color:var(--accent) }
 input { border:1px solid var(--line); border-radius:9px; padding:7px 12px; background:var(--white); max-width:100%; min-width:0; min-height:44px }
 #count, .muted { color:var(--muted); font-size:.9rem }
+.video-intro { color:var(--muted); margin-top:8px }
+.video-stage { margin-top:20px; background:#fcf1ee; border:1px solid var(--line); padding:clamp(14px,3vw,24px) }
+.video-frame { width:100%; aspect-ratio:16/9; border:0; display:block; background:#281e1a }
+.video-placeholder { min-height:220px; display:grid; place-items:center; text-align:center; padding:24px; color:var(--muted) }
+.video-stage h3 { margin-top:12px; font-size:1.15rem }
+.video-stage a, .video-intro a { color:var(--accent) }
+.video-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-top:18px }
+.video-card { min-width:0 }
+.video-card button { width:100%; border:1px solid var(--line); background:var(--white); text-align:left; padding:0; height:100%; display:flex; flex-direction:column }
+.video-card button:hover, .video-card button:focus-visible { border-color:var(--accent) }
+.video-card img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:#eee4df }
+.video-card-copy { display:grid; gap:4px; padding:11px 12px 14px }
+.video-card-kind { color:var(--accent); font-size:.8rem; font-weight:700 }
+.video-card-title { font-weight:600; line-height:1.35; overflow-wrap:anywhere }
 .grid {
   display:grid;
   grid-template-columns:repeat(6,minmax(0,1fr));
@@ -124,6 +138,7 @@ summary { cursor:pointer; font-weight:650; min-height:44px; padding-block:9px }
 details p { margin-top:8px; white-space:pre-line }
 @media(max-width:1000px) {
   .grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .video-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
   article { min-height:220px }
 }
 @media(max-width:600px) {
@@ -131,13 +146,14 @@ details p { margin-top:8px; white-space:pre-line }
   .hero { grid-template-columns:minmax(0,1fr); gap:20px }
   .mascot-stage { width:min(100%,270px); grid-row:1 }
   .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .video-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
   article { padding:12px; min-height:205px }
   .toolbar input { width:100% }
 }
 </style>
 </head>
 <body>
-<header><div class="wrap"><span class="brand">Aurora English</span><a href="#topics">스피킹 자료 ↓</a></div></header>
+<header><div class="wrap"><span class="brand">Aurora English</span><nav aria-label="주요 메뉴"><a href="#topics">스피킹 자료</a> · <a href="#videos">영상</a></nav></div></header>
 <main class="wrap">
   <div class="hero">
     <div>
@@ -171,6 +187,26 @@ details p { margin-top:8px; white-space:pre-line }
     <p id="count" role="status"></p>
     <div class="grid"></div>
   </section>
+  <section id="videos" aria-labelledby="videos-title">
+    <h2 id="videos-title">오로라쌤 영상</h2>
+    <p class="video-intro">2026년 11월 27일 기준 공개 영상 전체입니다. 새 영상은 <a href="https://www.youtube.com/playlist?list=UULzonELHzAdcB94g-F0y3KQ" target="_blank" rel="noopener noreferrer">YouTube 업로드 목록</a>에서 확인할 수 있어요.</p>
+    <div class="video-stage">
+      <div class="video-placeholder" id="video-placeholder">아래에서 영상을 선택하면 여기서 재생됩니다.</div>
+      <iframe class="video-frame" id="video-frame" title="선택한 오로라쌤 영상" loading="lazy" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen hidden></iframe>
+      <h3 id="video-player-title" tabindex="-1" hidden></h3>
+      <a id="video-youtube-link" href="https://www.youtube.com/@aurorassam" target="_blank" rel="noopener noreferrer" hidden>YouTube에서 보기 ↗</a>
+    </div>
+    <div class="toolbar">
+      <div class="filters" id="video-filters" role="group" aria-label="영상 종류">
+        <button type="button" data-type="all" aria-pressed="true">전체</button>
+        <button type="button" data-type="video" aria-pressed="false">일반 영상</button>
+        <button type="button" data-type="short" aria-pressed="false">Shorts</button>
+      </div>
+      <input type="search" id="video-search" aria-label="영상 제목 검색" placeholder="영상 제목 검색">
+    </div>
+    <p id="video-count" role="status"></p>
+    <div class="video-grid" id="video-grid"></div>
+  </section>
 </main>
 <footer><div class="wrap">Aurora English · 영어 스피킹 자료실</div></footer>
 <dialog aria-labelledby="lesson-title">
@@ -189,6 +225,7 @@ details p { margin-top:8px; white-space:pre-line }
     <button class="practice" id="next-question" type="button">다음 질문 →</button>
   </nav>
 </dialog>
+<script src="videos.js"></script>
 <script>
 "use strict";
 // 새 자료를 추가할 때 아래 배열에 같은 형식으로 한 항목을 넣으세요.
@@ -582,7 +619,74 @@ dialog.addEventListener("close", () => {
   opener?.focus();
   scheduleRail();
 });
+const videoGrid = document.querySelector("#video-grid");
+const videoSearch = document.querySelector("#video-search");
+const videoCount = document.querySelector("#video-count");
+const videoFrame = document.querySelector("#video-frame");
+const videoTitle = document.querySelector("#video-player-title");
+const videoLink = document.querySelector("#video-youtube-link");
+let activeVideoType = "all";
+
+function playVideo(video) {
+  videoFrame.src = "https://www.youtube-nocookie.com/embed/" + video.id + "?autoplay=1";
+  videoFrame.title = video.title;
+  videoFrame.hidden = false;
+  document.querySelector("#video-placeholder").hidden = true;
+  videoTitle.textContent = video.title;
+  videoTitle.hidden = false;
+  videoLink.href = "https://www.youtube.com/watch?v=" + video.id;
+  videoLink.hidden = false;
+  videoTitle.focus();
+}
+
+function renderVideos() {
+  const query = videoSearch.value.trim().toLocaleLowerCase();
+  const matches = channelVideos.filter(video =>
+    (activeVideoType === "all" || video.type === activeVideoType)
+      && video.title.toLocaleLowerCase().includes(query)
+  );
+  const cards = matches.map(video => {
+    const card = document.createElement("div");
+    card.className = "video-card";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", video.title + " 재생");
+    const thumbnail = document.createElement("img");
+    thumbnail.src = "https://i.ytimg.com/vi/" + video.id + "/hqdefault.jpg";
+    thumbnail.alt = "";
+    thumbnail.loading = "lazy";
+    thumbnail.width = 480;
+    thumbnail.height = 270;
+    const copy = document.createElement("span");
+    copy.className = "video-card-copy";
+    const kind = document.createElement("span");
+    kind.className = "video-card-kind";
+    kind.textContent = video.type === "short" ? "Shorts" : "일반 영상";
+    const title = document.createElement("span");
+    title.className = "video-card-title";
+    title.textContent = video.title;
+    copy.append(kind, title);
+    button.append(thumbnail, copy);
+    button.addEventListener("click", () => playVideo(video));
+    card.append(button);
+    return card;
+  });
+  videoGrid.replaceChildren(...cards);
+  videoCount.textContent = matches.length ? "영상 " + matches.length + "개" : "검색 결과가 없어요.";
+}
+
+document.querySelectorAll("#video-filters button").forEach(button => {
+  button.addEventListener("click", () => {
+    activeVideoType = button.dataset.type;
+    document.querySelectorAll("#video-filters button").forEach(filter => {
+      filter.setAttribute("aria-pressed", String(filter === button));
+    });
+    renderVideos();
+  });
+});
+videoSearch.addEventListener("input", renderVideos);
 render();
+renderVideos();
 railPosition.textContent = "1 / " + interviewLessons.length;
 updateRailControl();
 </script>
